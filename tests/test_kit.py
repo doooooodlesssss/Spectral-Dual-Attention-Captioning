@@ -269,3 +269,14 @@ def test_demo_looks_match_the_caption():
         assert len(s["looks"]) == len(s["words"])
         assert all(len(row) == 100 for row in s["looks"])
     assert pack(torch.tensor([[0.0, 0.5], [1.0, 0.25]])) == ["0i", "z9"]
+
+
+def test_readme_and_demo_page_show_the_saved_results():
+    from pathlib import Path
+    root = Path(__file__).parents[1]
+    results = (root / "results/RESULTS.md").read_text().splitlines()
+    readme = (root / "README.md").read_text().splitlines()
+    for start in ("| Version | BLEU-1", "| Comparison"):
+        i = next(n for n, line in enumerate(results) if line.startswith(start))
+        assert all(line in readme for line in results[i:i + 5])
+    assert (root / "docs/results.json").read_bytes() == (root / "results/summary.json").read_bytes()

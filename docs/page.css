@@ -36,8 +36,8 @@ h1 { max-width: none; font-size: clamp(2.1rem, 1.2rem + 3vw, 3.4rem); }
 .help { min-height: 1lh; font-size: var(--text-sm); color: var(--color-on-stage-2); }
 
 .reading { grid-area: read; }
-.caption { min-height: 1.25em; margin-inline: calc(var(--space-2xs) * -1); font-family: var(--font-display); font-weight: 700; font-size: clamp(1.7rem, 1.1rem + 2.2vw, 2.7rem); line-height: 1.2; letter-spacing: var(--tracking-display); }
-.caption button { min-height: 44px; padding: 0 var(--space-2xs); border: 0; border-radius: var(--space-2xs); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; transition: opacity var(--dur-short) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
+.caption { min-height: 1.25em; margin-inline: calc(var(--space-3xs) * -1); font-family: var(--font-display); font-weight: 700; font-size: clamp(1.7rem, 1.1rem + 2.2vw, 2.7rem); line-height: 1.2; letter-spacing: var(--tracking-display); }
+.caption button { min-height: 44px; padding: 0 var(--space-3xs); border: 0; border-radius: var(--space-2xs); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; transition: opacity var(--dur-short) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
 .caption button:hover { background: var(--color-stage-2); }
 .caption button:active { transform: translateY(1px); }
 .caption button[aria-pressed="true"] { background: var(--color-gold); color: var(--color-ink); }
@@ -116,8 +116,7 @@ tbody th { position: sticky; left: 0; background: var(--color-gold); font: 700 v
 @media (max-width: 40rem) {
   .bar nav { gap: var(--space-md); }
   .strip > div { gap: var(--space-xs); }
-  .ten button { grid-template-columns: 1.5rem minmax(0, 1fr); padding-inline: var(--space-xs); }
-  .ten button b span { display: none; }
+  .ten button { grid-template-columns: 4rem minmax(0, 1fr); padding-inline: var(--space-xs); }
   th, td { padding-inline: var(--space-sm); }
 }
 @media (prefers-reduced-motion: reduce) { .pad i { transform: none; transition: none; } }

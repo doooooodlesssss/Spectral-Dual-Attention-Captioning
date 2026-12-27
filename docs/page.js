@@ -45,7 +45,7 @@ function weights() {
   const { looks } = setting(), sum = Array(100).fill(0);
   for (const row of now.word === null ? looks : [looks[now.word]]) for (let i = 0; i < 100; i++) sum[i] += parseInt(row[i], 36);
   const top = Math.max(...sum, 1);
-  return looks.length ? sum.map((x) => Math.sqrt(x / top)) : sum.fill(1);
+  return looks.length ? sum.map((x) => x / top) : sum.fill(1);
 }
 function paint() {
   const pixels = new ImageData(10, 10);
@@ -97,14 +97,14 @@ function play() {
 function drawSetting(before = 0) {
   stop();
   const k = now.keep;
-  $('caption').replaceChildren(...setting().words.map((w, i) => el('button', { type: 'button', textContent: w,
-    onclick: () => { stop(); choose(now.word === i ? null : i); } })));
+  $('caption').replaceChildren(...setting().words.flatMap((w, i) => [el('button', { type: 'button', textContent: w,
+    onclick: () => { stop(); choose(now.word === i ? null : i); } }), ' ']));
   $('detail').value = k;
   $('detail').setAttribute('aria-valuetext', `${k} of 10`);
   $('detail-out').textContent = `${k} of 10`;
   $('detail-help').textContent = k === 10 ? 'All 100 patterns are retained.'
     : k === 1 ? 'Only 1 of 100 patterns is retained.' : `${k * k} of 100 patterns are retained.`;
-  [...$('ten').children].forEach((li, i) => li.firstChild.setAttribute('aria-current', String(i === k - 1)));
+  for (const { firstChild: b } of $('ten').children) b.setAttribute('aria-current', String(k >= b.from && k <= b.to));
   drawPad(before);
   choose(null);
 }
@@ -122,8 +122,15 @@ function drawPhoto() {
   $('human').textContent = `For comparison, a person wrote: “${p.people_wrote.trim()}”`;
   $('credit').replaceChildren('Photograph by ', link(p.page, `${p.author} on Flickr`), ', ',
     link('https://creativecommons.org/licenses/by/2.0/', 'CC BY 2.0'));
-  $('ten').replaceChildren(...p.settings.map((s, i) => el('li', {}, el('button', { type: 'button',
-    onclick: () => { setKeep(i + 1); remember(); } }, el('b', {}, String(i + 1), el('span', { textContent: ' of 10' })), el('span', { textContent: s.words.join(' ') })))));
+  // settings in a row that give the same caption share one line
+  const groups = [];
+  p.settings.forEach((s, i) => {
+    const text = s.words.join(' '), last = groups[groups.length - 1];
+    if (last && last.text === text) last.to = i + 1; else groups.push({ text, from: i + 1, to: i + 1 });
+  });
+  $('ten').replaceChildren(...groups.map((g) => el('li', {}, el('button', { type: 'button', from: g.from, to: g.to,
+    onclick: () => { setKeep(g.from); remember(); } },
+  el('b', { textContent: g.from === g.to ? `${g.from}` : `${g.from} to ${g.to}` }), el('span', { textContent: g.text })))));
 }
 const remember = () => history.replaceState(null, '', `?photo=${demo.photos[now.photo].id}&detail=${now.keep}${location.hash}`);
 

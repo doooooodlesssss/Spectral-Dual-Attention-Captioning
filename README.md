@@ -2,7 +2,31 @@
 
 Does working in the frequency domain (FFT and DCT) help an image captioner? This repo trains the same captioner three ways, three times each, and compares them on 5,000 photos.
 
-**Results: training in progress.** They will appear in `results/RESULTS.md`, written by a script from the saved runs.
+## Result
+
+**Frequency methods did not help here, and DCT fusion made the captions worse.** Adding the FFT layer to the plain captioner made no clear difference. Fusing on DCT coefficients and keeping only the lowest 3 × 3 cost about 4 CIDEr points against both other versions, and all three seeds agree.
+
+Scores are multiplied by 100, on 5,000 test photos: the mean of 3 training runs, ± their standard deviation.
+
+| Version | BLEU-1 | BLEU-2 | BLEU-3 | BLEU-4 | METEOR | ROUGE-L | CIDEr | SPICE |
+|---|---|---|---|---|---|---|---|---|
+| plain | 67.5 ± 0.6 | 49.9 ± 0.7 | 36.1 ± 0.7 | 26.0 ± 0.6 | 23.6 ± 0.2 | 50.5 ± 0.4 | 84.2 ± 2.0 | 16.9 ± 0.2 |
+| fft | 67.4 ± 0.5 | 49.9 ± 0.6 | 36.0 ± 0.6 | 25.9 ± 0.5 | 23.6 ± 0.2 | 50.5 ± 0.4 | 84.1 ± 1.6 | 16.9 ± 0.2 |
+| full | 66.3 ± 0.3 | 48.5 ± 0.5 | 34.7 ± 0.4 | 24.8 ± 0.4 | 23.0 ± 0.2 | 49.6 ± 0.2 | 80.0 ± 0.7 | 16.1 ± 0.1 |
+
+CIDEr changes, photo by photo:
+
+| Comparison | Change | 95% range | Each seed | Verdict |
+|---|---|---|---|---|
+| fft against plain | -0.1 | -0.6 to +0.4 | +0.5, -0.5, -0.3 | no clear difference |
+| full against plain | -4.2 | -5.0 to -3.4 | -3.1, -7.1, -2.4 | worse |
+| full against fft | -4.1 | -4.9 to -3.3 | -3.6, -6.6, -2.1 | worse |
+
+Both tables are copied from [`results/RESULTS.md`](results/RESULTS.md), which a script writes from the saved runs in [`results/`](results). The runs came from [this GitHub job](https://github.com/doooooodlesssss/Spectral-Dual-Attention-Captioning/actions/runs/52139244433).
+
+The `full` version changes two things at once: it fuses on DCT coefficients, and it throws away all but the lowest ones. This study can't say how much of the loss comes from each.
+
+**Demo:** https://doooooodlesssss.github.io/Spectral-Dual-Attention-Captioning/
 
 ## The model
 
@@ -54,6 +78,8 @@ for i in 0 1 2 3 4 5 6 7 8 9; do python -m captioning.extract --shard $i --shard
 for s in 0 1 2; do for v in plain fft full; do python -m captioning.train --version $v --seed $s; done; done
 python -m captioning.train --version full --seed 0 --random-keep   # model for the demo
 python -m captioning.report
+cp results/summary.json docs/results.json          # the demo page reads this copy
+python -m captioning.demo                          # captions for the demo page
 ```
 
 On GitHub, changing `.github/run-study` and pushing does the same thing on ten free machines. Training saves after every pass and continues where it stopped.
