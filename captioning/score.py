@@ -41,7 +41,7 @@ def cider(refs_tok, hyps_tok) -> tuple[float, dict[int, float]]:
 def fetch_spice() -> Path:
     """Put the two big parser files next to SPICE and return its folder."""
     import pycocoevalcap
-    home = Path(pycocoevalcap.__file__).parent / "spice"
+    home = Path(list(pycocoevalcap.__path__)[0]) / "spice"
     for name, checksum in SPICE_FILES.items():
         saved = download(MAVEN + name, C.CACHE / "spice" / name, checksum)
         if not (home / "lib" / name).exists():
