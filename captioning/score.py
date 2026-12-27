@@ -17,9 +17,11 @@ from .files import download
 
 METRICS = ("BLEU-1", "BLEU-2", "BLEU-3", "BLEU-4", "METEOR", "ROUGE-L", "CIDEr", "SPICE")
 MAVEN = "https://repo1.maven.org/maven2/edu/stanford/nlp/stanford-corenlp/3.6.0/"
-SPICE_FILES = {  # SHA-256
-    "stanford-corenlp-3.6.0.jar": None,
-    "stanford-corenlp-3.6.0-models.jar": None,
+SPICE_FILES = {  # SHA-256, taken from files that matched Maven's own SHA-1s
+    "stanford-corenlp-3.6.0.jar":
+        "d341d5863276f55782c5ef73212222d6b3b48e02ae1951ab6de7618d28b12742",
+    "stanford-corenlp-3.6.0-models.jar":
+        "d285157bd7887ee3018094b5dbae092e49088b023361ccdb550ee1daf9b2c9bd",
 }
 
 
@@ -62,10 +64,19 @@ def spice(refs_tok, hyps_tok) -> float:
         rows = json.loads(target.read_text())
     if len(rows) != len(ids):
         raise RuntimeError(f"SPICE scored {len(rows)} of {len(ids)} photos")
-    # SPICE gives no F-score when a caption has no scene graph; COCO's own code
-    # leaves those photos out of the mean, and so does this
-    values = [r["scores"]["All"]["f"] for r in rows]
-    return float(np.mean([v for v in values if v is not None and np.isfinite(v)]))
+    return mean_spice([r["scores"]["All"]["f"] for r in rows])
+
+
+def mean_spice(values) -> float:
+    """Mean F-score. A photo SPICE can't score counts as zero, and is reported.
+
+    pycocoevalcap would return "not a number" for the whole set in that case;
+    otherwise the two give the same answer.
+    """
+    fixed = [float(v) if v is not None and np.isfinite(float(v)) else None for v in values]
+    if missing := fixed.count(None):
+        print(f"SPICE could not score {missing} of {len(fixed)} photos; counted as 0")
+    return float(np.mean([v or 0.0 for v in fixed]))
 
 
 def score_all(refs: dict[int, list[str]], hyps: dict[int, str]):

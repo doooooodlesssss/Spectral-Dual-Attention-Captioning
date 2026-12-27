@@ -23,7 +23,7 @@ YOLO_WEIGHTS_URL = ("https://github.com/AlexeyAB/darknet/releases/download/"
                     "darknet_yolo_v3_optimal/yolov4.weights")
 YOLO_CFG_URL = ("https://github.com/AlexeyAB/darknet/releases/download/"
                 "darknet_yolo_v3_optimal/yolov4.cfg")
-YOLO_WEIGHTS_SHA256 = None
+YOLO_WEIGHTS_SHA256 = "e8a4f6c62188738d86dc6898d82724ec0964d0eb9d2ae0f0a9d53d65d108d562"
 YOLO_CFG_SHA256 = "1e7e576bfe99d5803c41ecef850c36469b167c1a07bb373ddbdcc8253bf02197"
 YOLO_SIZE = 416
 YOLO_CONFIDENCE = 0.25

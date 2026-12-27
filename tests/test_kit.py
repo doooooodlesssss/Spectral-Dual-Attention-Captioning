@@ -9,6 +9,7 @@ from captioning import data as D
 from captioning import report
 from captioning.extract import apply_pca, fit_pca, pick_objects
 from captioning.model import Captioner, DCTFusion, FFTLayer, cover_mask, dct_matrix
+from captioning.score import mean_spice
 from captioning.train import epoch_plan, learning_rate
 
 
@@ -185,7 +186,45 @@ def test_yolo_rows_become_objects():
     assert out[0] == pytest.approx([.51, .5, .2, .2, .9, 3]) and out[1, 5] == 7
 
 
-# ---- report ----
+def test_stopping_and_continuing_changes_nothing(tmp_path, monkeypatch):
+    from captioning import train
+    rng = np.random.default_rng(0)
+    texts = ["a cat on a mat", "a dog in a park", "two cats in a park"]
+    splits = {name: rows(range(a, b), texts) for name, a, b in
+              (("train", 0, 70), ("val", 70, 75), ("test", 75, 80))}
+    (tmp_path / "photos.json").write_text(json.dumps(splits))
+    (tmp_path / "vocab.json").write_text(json.dumps(D.build_vocab(splits["train"])))
+    objects = np.zeros((80, 10, 6), "float32")
+    objects[:, 0] = [.5, .5, .5, .5, .9, 3]
+    np.savez(tmp_path / "shard_00_of_01.npz", ids=np.arange(80), objects=objects,
+             scene=rng.normal(size=(80, 100, C.PCA_DIM)).astype("float16"))
+    monkeypatch.setattr(train, "score_run", lambda *a: {})
+
+    def run(out, *more):
+        monkeypatch.setattr("sys.argv", ["train", "--version", "full", "--seed", "1", "--data",
+                            str(tmp_path), "--features", str(tmp_path), "--epochs", "3",
+                            "--out", str(tmp_path / out), *more])
+        train.main()
+
+    run("whole")
+    for _ in range(2):
+        with pytest.raises(SystemExit):
+            run("parts", "--max-minutes", "0")
+    run("parts", "--max-minutes", "0")
+    whole, parts = tmp_path / "whole/full_seed1", tmp_path / "parts/full_seed1"
+    for name in ("log.json", "captions.json", "run.json"):
+        assert (whole / name).read_text() == (parts / name).read_text()
+    a, b = (torch.load(d / "last.pt", weights_only=False)["model"] for d in (whole, parts))
+    assert all(torch.equal(a[k], b[k]) for k in a)
+
+
+# ---- scores and report ----
+
+def test_spice_counts_unscored_photos_as_zero(capsys):
+    assert mean_spice([.2, .4]) == pytest.approx(.3) and not capsys.readouterr().out
+    assert mean_spice([.2, None, float("nan"), "NaN"]) == pytest.approx(.05)
+    assert "3 of 4" in capsys.readouterr().out
+
 
 def fake_results(folder, gain):
     base = np.random.default_rng(0).random(200)
