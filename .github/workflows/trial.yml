@@ -1,0 +1,36 @@
+# Quick trial on 400 photos. Its scores mean nothing and are never committed.
+# Start it by changing .github/run-trial and pushing.
+name: trial
+on:
+  push:
+    paths: [.github/run-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: python -m pytest -q
+      - run: python -m captioning.data --tiny --out tiny
+      - run: python -m captioning.extract --data tiny --out tiny_features --fit-pca
+      - run: python -m captioning.extract --data tiny --out tiny_features
+      - run: python -c "from captioning.score import fetch_spice; fetch_spice()"
+      - name: Checksums and versions
+        run: |
+          sha256sum cache/yolov4.* cache/spice/*
+          sha1sum cache/spice/*
+          pip freeze
+      - run: python -m captioning.train --version full --seed 0 --data tiny --features tiny_features --out tiny_results --epochs 30
+      - run: python -m captioning.train --version plain --seed 0 --data tiny --features tiny_features --out tiny_results --epochs 3
+      - run: python -m captioning.train --version full --seed 0 --random-keep --data tiny --features tiny_features --out tiny_results --epochs 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: trial
+          path: |
+            tiny_results
+            tiny
+            tiny_features
+          retention-days: 7

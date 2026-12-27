@@ -1,0 +1,16 @@
+name: tests
+on:
+  push:
+    branches: [main, rebuild]
+    paths-ignore: ["results/**", "docs/**", "**.md"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: python -m pytest -q

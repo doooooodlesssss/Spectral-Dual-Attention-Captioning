@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectral captioning: how much detail does a caption require?</title>
+<meta name="description" content="Adjust the detail inside an image captioning model, observe how its captions change, and read the results of nine training runs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect width='10' height='10' fill='%23123a2e'/%3E%3Crect width='4' height='4' fill='%23f3b93f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<a class="skip" href="#demo">Skip to the demonstration</a>
+
+<div class="stage">
+<header class="bar container">
+  <a class="name" href="#top" id="top">Spectral captioning</a>
+  <nav aria-label="Page"><a href="#results">Results</a><a href="#method">Method</a><a href="https://github.com/doooooodlesssss/Spectral-Dual-Attention-Captioning">Code</a></nav>
+</header>
+
+<main id="demo" class="container">
+  <h1>How much detail does a caption require?</h1>
+  <p class="lead">Adjust the detail retained in the model’s internal map and observe how its caption changes. The photograph itself is never altered.</p>
+
+  <div class="tool">
+    <figure class="view">
+      <div class="frame"><img id="photo" src="photos/215245.jpg" alt="" width="640" height="480"><canvas id="veil" width="10" height="10" aria-hidden="true"></canvas></div>
+      <figcaption id="credit">Loading the photographs…</figcaption>
+    </figure>
+
+    <div class="spectrum">
+      <div class="field">
+        <label for="detail">Detail kept</label>
+        <output id="detail-out" for="detail"></output>
+      </div>
+      <div id="pad" class="pad" aria-hidden="true"></div>
+      <input id="detail" type="range" min="1" max="10" step="1" value="10" disabled aria-describedby="detail-help">
+      <p id="detail-help" class="help"></p>
+    </div>
+
+    <div class="reading">
+      <h2 class="visually-hidden">The model’s caption</h2>
+      <p id="caption" class="caption" aria-live="polite"></p>
+      <div class="controls">
+        <button id="play" class="btn" type="button" disabled>Play the caption</button>
+        <label class="check"><input id="show" type="checkbox" checked disabled> Show the model’s attention</label>
+      </div>
+      <p id="human" class="human"></p>
+    </div>
+
+    <fieldset class="strip"><legend>Select a photograph</legend><div id="photos"></div></fieldset>
+  </div>
+  <noscript><p>This demonstration requires JavaScript. The results are available in <a href="https://github.com/doooooodlesssss/Spectral-Dual-Attention-Captioning/blob/main/results/RESULTS.md">RESULTS.md</a>.</p></noscript>
+</main>
+</div>
+
+<section class="container ten" aria-labelledby="ten-title">
+  <h2 id="ten-title">A caption survives a surprising loss of detail</h2>
+  <p>Each row shows the settings, out of 10, that produce the same caption for the selected photograph. There are often only one or two, because the broadest pattern, the average of the map, is always retained. Select a row to return to that setting.</p>
+  <ol id="ten"></ol>
+</section>
+
+<section class="results" id="results" aria-labelledby="results-title">
+  <div class="container">
+    <h2 id="results-title">Working with frequencies did not improve the captions</h2>
+    <p>The FFT layer made no clear difference. Fusing on DCT patterns and keeping only 3 of 10 made the captions measurably worse.</p>
+    <div id="tables"><p>Loading the results…</p></div>
+  </div>
+</section>
+
+<section class="container method" id="method" aria-labelledby="method-title">
+  <h2 id="method-title">Method</h2>
+  <dl>
+    <div><dt>How the model reads a photograph</dt><dd>Xception converts the photograph into a 10 × 10 grid, and YOLOv4 identifies up to ten objects. A GRU then writes the caption, one word at a time.</dd></div>
+    <div><dt>What the control removes</dt><dd>A cosine transform expresses the grid as 100 patterns, from broad shapes at the upper left to fine texture at the lower right. The control determines how many of them the model may use.</dd></div>
+    <div><dt>How to read the attention</dt><dd>Brighter squares carried more weight when a word was chosen. This model spreads its attention widely, and with a single pattern every square counts equally. The FFT layer also mixes the squares, so they indicate a tendency and not an exact location.</dd></div>
+    <div><dt>Which model is shown here</dt><dd>This model was trained with a different, random detail setting for each batch, so that every setting is familiar to it. It is separate from the nine scored runs, which always keep 3 of 10.</dd></div>
+    <div><dt>Limitations</dt><dd>Each model learned from 12,000 photographs, about a tenth of the customary number, and its captions are often mistaken. Three runs of each version can reveal large differences, but not small ones.</dd></div>
+  </dl>
+</section>
+
+<footer class="container foot">
+  <p>The twelve photographs belong to the COCO 2014 test set used in the study. They were selected by subject, before any caption had been generated for them, and have been resized.</p>
+  <p>This work builds on <a href="https://github.com/abdelhadie-almalla/image_captioning">abdelhadie-almalla/image_captioning</a>.</p>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>
