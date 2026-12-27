@@ -1,0 +1,157 @@
+# The whole study. Start it by changing .github/run-study and pushing.
+# If a job fails or runs out of time, use "Re-run failed jobs": training continues.
+name: study
+on:
+  push:
+    paths: [.github/run-study]
+permissions:
+  contents: read
+concurrency:
+  group: study
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: python -m pytest -q
+
+  prepare:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - uses: actions/cache@v6
+        with:
+          path: |
+            cache
+            ~/.keras
+          key: downloads-${{ hashFiles('captioning/config.py', 'captioning/score.py') }}
+      - run: python -m captioning.data
+      - run: python -m captioning.extract --fit-pca
+      - name: Download the shared model files once
+        run: python -c "from captioning.extract import YOLO; from captioning.score import fetch_spice; YOLO(); fetch_spice()"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: base
+          path: |
+            data
+            features/pca.npz
+          retention-days: 7
+
+  features:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            cache
+            ~/.keras
+          key: downloads-${{ hashFiles('captioning/config.py', 'captioning/score.py') }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: base
+      - run: python -m captioning.extract --shard ${{ matrix.shard }} --shards 10
+      - uses: actions/upload-artifact@v7
+        with:
+          name: features-${{ matrix.shard }}
+          path: features/shard_*.npz
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  train:
+    needs: features
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [plain, fft, full]
+        seed: [0, 1, 2]
+        demo: [""]
+        include:
+          - {version: full, seed: 0, demo: --random-keep}
+    env:
+      NAME: ${{ matrix.demo && 'demo' || matrix.version }}_seed${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            cache
+            ~/.keras
+          key: downloads-${{ hashFiles('captioning/config.py', 'captioning/score.py') }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: base
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: features-*
+          path: features
+          merge-multiple: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: results/${{ env.NAME }}
+          key: train-${{ env.NAME }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: train-${{ env.NAME }}-${{ github.run_id }}-
+      - run: >
+          python -m captioning.train --version ${{ matrix.version }} --seed ${{ matrix.seed }}
+          ${{ matrix.demo }} --max-minutes 270
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: results/${{ env.NAME }}
+          key: train-${{ env.NAME }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ env.NAME }}
+          path: |
+            results
+            !results/**/*.pt
+          retention-days: 90
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: model-${{ env.NAME }}
+          path: results/${{ env.NAME }}/best.pt
+          retention-days: 90
+          overwrite: true
+
+  report:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: ./.github/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+      - run: python -m captioning.report
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          git commit -m "Add study results from run ${{ github.run_id }}"
+          git pull --rebase
+          git push

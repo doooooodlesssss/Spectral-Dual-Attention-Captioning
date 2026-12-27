@@ -1,0 +1,17 @@
+name: setup
+description: Python, Java 11 (SPICE needs it) and the pinned packages
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+        cache: pip
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: "11"
+    - shell: bash
+      run: |
+        pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+        echo "OMP_NUM_THREADS=$(nproc)" >> "$GITHUB_ENV"
