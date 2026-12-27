@@ -255,3 +255,17 @@ def test_report_repeats_exactly_and_refuses_partial_runs(tmp_path):
     assert report.build(report.load_runs(tmp_path, 200), 200)[0] == first
     with pytest.raises(RuntimeError, match="not 5000"):
         report.load_runs(tmp_path, 5000)
+
+
+def test_demo_looks_match_the_caption():
+    from captioning.demo import caption_all, pack
+    torch.manual_seed(0)
+    vocab = ["<pad>", "<start>", "<end>", "<unk>", "a", "cat", "sits", "here"]
+    model = Captioner(len(vocab), "full")
+    scene, objects = torch.randn(1, 100, C.PCA_DIM), torch.zeros(1, C.MAX_OBJECTS, C.OBJECT_DIM)
+    settings = caption_all(model, scene, objects, vocab)
+    assert len(settings) == 10
+    for s in settings:
+        assert len(s["looks"]) == len(s["words"])
+        assert all(len(row) == 100 for row in s["looks"])
+    assert pack(torch.tensor([[0.0, 0.5], [1.0, 0.25]])) == ["0i", "z9"]

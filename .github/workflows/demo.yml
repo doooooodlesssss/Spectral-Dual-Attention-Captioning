@@ -1,0 +1,31 @@
+# Captions the demo photos with the model a study run saved. Start it by putting
+# that run's number in .github/run-demo and pushing.
+name: demo
+on:
+  push:
+    paths: [.github/run-demo]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: echo "RUN=$(head -n1 .github/run-demo)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v8
+        with: {name: base, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}"}
+      - uses: actions/download-artifact@v8
+        with: {pattern: features-*, path: features, merge-multiple: true, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}"}
+      - uses: actions/download-artifact@v8
+        with: {name: model-demo_seed0, path: results/demo_seed0, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}"}
+      - run: python -m captioning.demo
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/demo.json docs/photos
+          git commit -m "Add demo captions from run $RUN"
+          git pull --rebase
+          git push
