@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spectral captioning: how much detail does a caption require?</title>
-<meta name="description" content="Adjust the detail inside an image captioning model, observe how its captions change, and read the results of nine training runs.">
+<meta name="description" content="Adjust the detail inside an image captioning model, observe how its captions change, and read the results of eighteen training runs.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect width='10' height='10' fill='%23123a2e'/%3E%3Crect width='4' height='4' fill='%23f3b93f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,7 +67,7 @@
 <section class="results" id="results" aria-labelledby="results-title">
   <div class="container">
     <h2 id="results-title">Working with frequencies did not improve the captions</h2>
-    <p>The FFT layer made no clear difference. Fusing on DCT patterns and keeping only 3 of 10 made the captions measurably worse.</p>
+    <p>The FFT layer made no clear difference. Combining the features as DCT patterns made the captions measurably worse, however much detail was kept.</p>
     <div id="tables"><p>Loading the results…</p></div>
   </div>
 </section>
@@ -78,7 +78,7 @@
     <div><dt>How the model reads a photograph</dt><dd>Xception converts the photograph into a 10 × 10 grid, and YOLOv4 identifies up to ten objects. A GRU then writes the caption, one word at a time.</dd></div>
     <div><dt>What the control removes</dt><dd>A cosine transform expresses the grid as 100 patterns, from broad shapes at the upper left to fine texture at the lower right. The control determines how many of them the model may use.</dd></div>
     <div><dt>How to read the attention</dt><dd>Brighter squares carried more weight when a word was chosen. This model spreads its attention widely, and with a single pattern every square counts equally. The FFT layer also mixes the squares, so they indicate a tendency and not an exact location.</dd></div>
-    <div><dt>Which model is shown here</dt><dd>This model was trained with a different, random detail setting for each batch, so that every setting is familiar to it. It is separate from the nine scored runs, which always keep 3 of 10.</dd></div>
+    <div><dt>Which model is shown here</dt><dd>This model was trained with a different, random detail setting for each batch, so that every setting is familiar to it. It is separate from the scored runs, each of which keeps a fixed amount.</dd></div>
     <div><dt>Limitations</dt><dd>Each model learned from 12,000 photographs, about a tenth of the customary number, and its captions are often mistaken. Three runs of each version can reveal large differences, but not small ones.</dd></div>
   </dl>
 </section>
