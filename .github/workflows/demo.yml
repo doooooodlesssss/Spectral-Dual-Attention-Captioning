@@ -3,6 +3,7 @@
 name: demo
 on:
   push:
+    branches-ignore: [main]   # a merge must not start it again
     paths: [.github/run-demo]
 permissions:
   contents: write

@@ -1,7 +1,7 @@
 name: tests
 on:
   push:
-    branches: [main, rebuild]
+    branches: ["**"]
     paths-ignore: ["results/**", "docs/**", "**.md"]
   pull_request:
 permissions:

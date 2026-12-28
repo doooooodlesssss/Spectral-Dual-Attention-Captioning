@@ -3,6 +3,7 @@
 name: study
 on:
   push:
+    branches-ignore: [main]   # a merge must not start it again
     paths: [.github/run-study]
 permissions:
   contents: read

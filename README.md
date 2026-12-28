@@ -106,7 +106,7 @@ cp results/summary.json docs/results.json          # the demo page reads this co
 python -m captioning.demo                          # captions for the demo page
 ```
 
-On GitHub, changing `.github/run-study` and pushing does the main study on ten free machines, and `.github/run-followup` does the follow-up. Training saves after every pass and continues where it stopped.
+On GitHub, changing `.github/run-study` and pushing on any branch except `main` does the main study on ten free machines, and `.github/run-followup` does the follow-up. Training saves after every pass and continues where it stopped.
 
 ## Limits
 
