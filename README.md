@@ -4,7 +4,7 @@ Does working in the frequency domain (FFT and DCT) help an image captioner? This
 
 ## Result
 
-**Frequency methods did not help here, and DCT fusion made the captions worse.** Adding the FFT layer to the plain captioner made no clear difference. Fusing on DCT coefficients and keeping only the lowest 3 × 3 cost about 4 CIDEr points against both other versions, and all three seeds agree.
+**Frequency methods did not help here, and DCT fusion made the captions worse.** A [follow-up](#follow-up-why-dct-fusion-hurts) shows that the loss comes from fusing on DCT coefficients, not from throwing detail away. Adding the FFT layer to the plain captioner made no clear difference. Fusing on DCT coefficients and keeping only the lowest 3 × 3 cost about 4 CIDEr points against both other versions, and all three seeds agree.
 
 Scores are multiplied by 100, on 5,000 test photos: the mean of 3 training runs, ± their standard deviation.
 
@@ -24,7 +24,28 @@ CIDEr changes, photo by photo:
 
 Both tables are copied from [`results/RESULTS.md`](results/RESULTS.md), which a script writes from the saved runs in [`results/`](results). The runs came from [this GitHub job](https://github.com/doooooodlesssss/Spectral-Dual-Attention-Captioning/actions/runs/52139244433).
 
-The `full` version changes two things at once: it fuses on DCT coefficients, and it throws away all but the lowest ones. This study can't say how much of the loss comes from each.
+### Follow-up: why DCT fusion hurts
+
+The `full` version changes two things at once: it fuses on DCT coefficients, and it throws away all but the lowest ones. The follow-up trains it again keeping 5, 7 and all 10 frequencies each way, to tell the two apart.
+
+**Fusing on DCT coefficients is what hurts.** Keeping every frequency is about as much worse than no DCT as keeping 3 of 10. How much detail is kept makes no clear difference.
+
+| DCT frequencies kept each way | BLEU-1 | BLEU-2 | BLEU-3 | BLEU-4 | METEOR | ROUGE-L | CIDEr | SPICE |
+|---|---|---|---|---|---|---|---|---|
+| fft (no DCT) | 67.4 ± 0.5 | 49.9 ± 0.6 | 36.0 ± 0.6 | 25.9 ± 0.5 | 23.6 ± 0.2 | 50.5 ± 0.4 | 84.1 ± 1.6 | 16.9 ± 0.2 |
+| 3 of 10 | 66.3 ± 0.3 | 48.5 ± 0.5 | 34.7 ± 0.4 | 24.8 ± 0.4 | 23.0 ± 0.2 | 49.6 ± 0.2 | 80.0 ± 0.7 | 16.1 ± 0.1 |
+| 5 of 10 | 66.2 ± 0.2 | 48.4 ± 0.2 | 34.8 ± 0.2 | 24.9 ± 0.2 | 23.1 ± 0.2 | 49.7 ± 0.2 | 80.1 ± 0.5 | 16.2 ± 0.2 |
+| 7 of 10 | 66.1 ± 0.1 | 48.3 ± 0.0 | 34.7 ± 0.1 | 24.8 ± 0.1 | 23.0 ± 0.1 | 49.5 ± 0.1 | 79.7 ± 0.5 | 16.3 ± 0.1 |
+| 10 of 10 | 66.4 ± 0.2 | 48.6 ± 0.3 | 34.8 ± 0.1 | 24.9 ± 0.0 | 23.0 ± 0.2 | 49.7 ± 0.2 | 80.0 ± 0.7 | 16.2 ± 0.1 |
+
+| Question | Comparison | Change | 95% range | Each seed | Verdict |
+|---|---|---|---|---|---|
+| Fusing on DCT coefficients, with nothing discarded | 10 of 10 against fft (no DCT) | -4.1 | -4.8 to -3.3 | -3.5, -5.2, -3.4 | worse |
+| Discarding all but 3 of 10 | 3 of 10 against 10 of 10 | -0.0 | -0.7 to +0.6 | -0.1, -1.4, +1.3 | no clear difference |
+| Discarding all but 5 of 10 | 5 of 10 against 10 of 10 | +0.0 | -0.6 to +0.6 | +0.6, -0.6, +0.1 | no clear difference |
+| Discarding all but 7 of 10 | 7 of 10 against 10 of 10 | -0.3 | -0.9 to +0.2 | -0.4, -0.5, -0.0 | no clear difference |
+
+This was planned after the first study's test scores were known, and uses the same test photos. The comparisons and the rule were fixed in the code before any follow-up run was scored. Both tables are copied from [`results/FOLLOWUP.md`](results/FOLLOWUP.md), and the runs came from [this GitHub job](https://github.com/doooooodlesssss/Spectral-Dual-Attention-Captioning/actions/runs/52299716664).
 
 **Demo:** https://doooooodlesssss.github.io/Spectral-Dual-Attention-Captioning/
 
@@ -78,17 +99,21 @@ for i in 0 1 2 3 4 5 6 7 8 9; do python -m captioning.extract --shard $i --shard
 for s in 0 1 2; do for v in plain fft full; do python -m captioning.train --version $v --seed $s; done; done
 python -m captioning.train --version full --seed 0 --random-keep   # model for the demo
 python -m captioning.report
+for s in 0 1 2; do for k in 0.5 0.7 1.0; do python -m captioning.train --version full --seed $s --keep $k; done; done   # follow-up
+python -m captioning.followup
+cp results/followup.json docs/followup.json
 cp results/summary.json docs/results.json          # the demo page reads this copy
 python -m captioning.demo                          # captions for the demo page
 ```
 
-On GitHub, changing `.github/run-study` and pushing does the same thing on ten free machines. Training saves after every pass and continues where it stopped.
+On GitHub, changing `.github/run-study` and pushing on any branch except `main` does the main study on ten free machines, and `.github/run-followup` does the follow-up. Training saves after every pass and continues where it stopped.
 
 ## Limits
 
 - 12,000 training photos is about a tenth of what captioners usually train on, so scores are well below modern ones. The point is the comparison.
 - Three seeds show large effects, not small ones.
 - The 95% ranges cover the choice of test photos, not the choice of training photos.
+- The follow-up reuses the test photos of the main study, and its ranges aren't adjusted for making several comparisons.
 - An earlier description of this project included a LLaVA step that rewrote captions. It isn't part of this study.
 
 ## Credit

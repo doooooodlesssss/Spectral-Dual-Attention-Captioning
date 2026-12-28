@@ -1,0 +1,10 @@
+{
+  "version": "full",
+  "seed": 0,
+  "random_keep": false,
+  "epochs": 20,
+  "train_photos": 12000,
+  "vocabulary": 3669,
+  "keep_ratio": 0.7,
+  "best_pass": 16
+}

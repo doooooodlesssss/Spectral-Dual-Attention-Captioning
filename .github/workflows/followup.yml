@@ -1,0 +1,107 @@
+# The follow-up study. Put the first study's run number in .github/run-followup and
+# push. It reuses that run's photo features, so only the DCT keep ratio changes.
+name: followup
+on:
+  push:
+    branches-ignore: [main]   # a merge must not start it again
+    paths: [.github/run-followup]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: followup
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      run: ${{ steps.source.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: python -m pytest -q
+      - uses: actions/cache@v6
+        with:
+          path: cache
+          key: spice-${{ hashFiles('captioning/score.py') }}
+      - run: python -c "from captioning.score import fetch_spice; fetch_spice()"
+      - id: source
+        run: echo "run=$(head -n1 .github/run-followup)" >> "$GITHUB_OUTPUT"
+
+  train:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        keep: ["0.5", "0.7", "1.0"]
+        seed: [0, 1, 2]
+    env:
+      NAME: keep${{ matrix.keep }}_seed${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: rm -rf results
+      - uses: actions/cache/restore@v6
+        with:
+          path: cache
+          key: spice-${{ hashFiles('captioning/score.py') }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: base
+          run-id: ${{ needs.prepare.outputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: features-*
+          path: features
+          merge-multiple: true
+          run-id: ${{ needs.prepare.outputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: results
+          key: followup-${{ env.NAME }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: followup-${{ env.NAME }}-${{ github.run_id }}-
+      - run: python -m captioning.train --version full --seed ${{ matrix.seed }} --keep ${{ matrix.keep }} --max-minutes 270
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: results
+          key: followup-${{ env.NAME }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ env.NAME }}
+          path: |
+            results
+            !results/**/*.pt
+          retention-days: 90
+          overwrite: true
+
+  report:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: ./.github/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+      - run: python -m captioning.followup
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          git commit -m "Add follow-up results from run ${{ github.run_id }}"
+          git pull --rebase
+          git push

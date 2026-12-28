@@ -163,8 +163,8 @@ function startDemo(data) {
   drawPhoto(); drawSetting(); fitVeil();
 }
 
-// ---- results: every number comes from results.json, a copy of results/summary.json ----
-const NAMES = { plain: 'Plain', fft: 'FFT', full: 'FFT and DCT' };
+// ---- results: every number comes from results.json and followup.json, copies of the files in results/ ----
+const NAMES = { plain: 'Plain', fft: 'FFT', full: 'FFT and DCT', keep3: '3 of 10 kept', keep5: '5 of 10 kept', keep7: '7 of 10 kept', keep10: 'All 10 kept' };
 const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
 const spread = (x) => Math.sqrt(x.reduce((a, b) => a + (b - mean(x)) ** 2, 0) / (x.length - 1));
 const signed = (x) => { const n = Math.abs(100 * x).toFixed(1); return n === '0.0' ? n : (x < 0 ? '−' : '+') + n; };
@@ -178,13 +178,13 @@ function plot(rows) {
     const track = el('div', { className: 'track' }, mark('zero', at(0)), mark('range', at(c.low), (100 * (c.high - c.low) / size) + '%'),
       mark('dot', at(c.change)), ...c.seeds.map((s) => mark('seed', at(s))));
     track.setAttribute('aria-hidden', 'true');
-    return el('div', { className: 'row' }, el('b', { textContent: `${NAMES[c.new]} against ${NAMES[c.old]}` }), track,
+    return el('div', { className: 'row' }, el('b', { textContent: `${NAMES[c.new]} against ${NAMES[c.old].replace("All 10 kept", "all 10")}` }), track,
       el('span', {}, el('strong', { textContent: c.verdict[0].toUpperCase() + c.verdict.slice(1) }), el('br'),
         `${signed(c.change)}, range ${signed(c.low)} to ${signed(c.high)}`));
   }), el('p', { className: 'key', textContent: 'Large dot: average change in CIDEr. Bar: 95% range. Small circles: the three separate runs. Dashed line: no change.' }));
 }
-function scoreTable(r) {
-  const versions = Object.keys(r.scores), metrics = Object.keys(r.scores.plain);
+function scoreTable(r, name) {
+  const versions = Object.keys(r.scores), metrics = Object.keys(r.scores[versions[0]]);
   const t = el('table', {}, el('thead', {}, el('tr', {}, ...['Version', ...metrics].map((h) => el('th', { scope: 'col', textContent: h })))),
     el('tbody', {}, ...versions.map((v) => el('tr', {}, el('th', { scope: 'row', textContent: NAMES[v] }), ...metrics.map((m) => {
       const x = r.scores[v][m];
@@ -192,23 +192,28 @@ function scoreTable(r) {
     })))));
   const box = el('div', { className: 'wide', tabIndex: 0 }, t);
   box.setAttribute('role', 'region');
-  box.setAttribute('aria-label', 'Scores for each version');
+  box.setAttribute('aria-label', name);
   return box;
 }
-function startResults(r) {
+function startResults([r, more]) {
   $('tables').replaceChildren(
     el('p', { textContent: `The study trained three versions of the same captioner three times each and scored every run on ${r.images.toLocaleString('en')} photographs. One version is plain, one adds an FFT layer, and one adds DCT fusion as well.` }),
     plot(r.comparisons),
     el('h3', { textContent: 'All scores' }),
     el('p', { textContent: 'Scores are multiplied by 100. Each is the mean of three runs, ± their standard deviation.' }),
-    scoreTable(r),
+    scoreTable(r, 'Scores for each version'),
+    el('h3', { textContent: 'Why the DCT step made captions worse' }),
+    el('p', { textContent: 'The DCT version changes two things: it combines the features as patterns, and it discards the finer ones. A follow-up study trained it again with 5, 7 and all 10 patterns kept in each direction. Keeping everything did not recover the loss, so the cause is the way the features are combined and not the missing detail.' }),
+    plot(more.comparisons),
+    scoreTable(more, 'Scores for each amount of detail kept'),
+    el('p', { textContent: 'The follow-up was planned after the first scores were known and uses the same photographs. Its comparisons were fixed before its own runs were scored.' }),
     el('p', {}, 'A version is described as better or worse only if the entire range lies on one side of zero and all three runs agree. The ',
-      link(`${REPO}/tree/main/results`, 'nine saved runs'), ' and the ', link(`${REPO}/actions/runs/52139244433`, 'job that produced them'), ' are public.'));
+      link(`${REPO}/tree/main/results`, 'saved runs'), ', the ', link(`${REPO}/actions/runs/52139244433`, 'job for the main study'), ' and the ', link(`${REPO}/actions/runs/52299716664`, 'job for the follow-up'), ' are public.'));
 }
 
 buildPad();
 get('demo.json').then(startDemo).catch((e) => { console.error(e); $('credit').textContent = 'The demonstration could not be loaded. Please check your connection and reload the page.'; });
-get('results.json').then(startResults).catch((e) => {
+Promise.all([get('results.json'), get('followup.json')]).then(startResults).catch((e) => {
   console.error(e);
   $('tables').replaceChildren(el('p', {}, 'The results could not be loaded. They are also available in ', link(`${REPO}/blob/main/results/RESULTS.md`, 'RESULTS.md'), '.'));
 });

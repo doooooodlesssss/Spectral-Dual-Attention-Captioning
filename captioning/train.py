@@ -77,13 +77,20 @@ def main():
     p.add_argument("--epochs", type=int, default=C.EPOCHS)
     p.add_argument("--random-keep", action="store_true",
                    help="demo model: a random DCT keep ratio for each batch")
+    p.add_argument("--keep", type=float, default=C.KEEP_RATIO,
+                   help="follow-up study: DCT keep ratio of the full version")
     p.add_argument("--max-minutes", type=float, default=float("inf"),
                    help="stop after a pass once this long has gone by; run again to continue")
     args = p.parse_args()
     if args.random_keep and args.version != "full":
         p.error("--random-keep needs --version full")
+    changed = args.keep != C.KEEP_RATIO
+    if changed and (args.version != "full" or args.random_keep):
+        p.error("--keep needs --version full and no --random-keep")
     began = time.time()
     name = f"demo_seed{args.seed}" if args.random_keep else f"{args.version}_seed{args.seed}"
+    if changed:
+        name = f"full_keep{C.kept_frequencies(args.keep)}_seed{args.seed}"
     out = Path(args.out) / name
     out.mkdir(parents=True, exist_ok=True)
     if (out / "scores.json").exists():
@@ -106,6 +113,8 @@ def main():
     total = args.epochs * per_epoch
     run = {"version": args.version, "seed": args.seed, "random_keep": args.random_keep,
            "epochs": args.epochs, "train_photos": len(train), "vocabulary": len(vocab)}
+    if changed:
+        run["keep_ratio"] = args.keep
     first, best, log = 0, -1.0, []
     if (out / "last.pt").exists():
         saved = torch.load(out / "last.pt", weights_only=False)
@@ -125,7 +134,7 @@ def main():
         for b in range(per_epoch):
             rows = order[b * C.BATCH_SIZE:(b + 1) * C.BATCH_SIZE]
             words = pad([encoded[i][choice[i]] for i in rows])
-            model.keep = float(keep_rng.choice(KEEP_CHOICES)) if args.random_keep else C.KEEP_RATIO
+            model.keep = float(keep_rng.choice(KEEP_CHOICES)) if args.random_keep else args.keep
             for group in optimizer.param_groups:
                 group["lr"] = learning_rate(epoch * per_epoch + b, total)
             logits = model(scene[at[rows]].float(), objects[at[rows]], words)
@@ -138,7 +147,7 @@ def main():
             optimizer.step()
             losses.append(loss.item())
         speed = len(train) / (time.time() - start)
-        model.keep = C.KEEP_RATIO
+        model.keep = args.keep
         captions = make_captions(model, splits["val"], where, scene, objects, vocab)
         val, _ = cider(val_refs, tokenize({k: [v] for k, v in captions.items()}))
         log.append({"pass": epoch + 1, "loss": float(np.mean(losses)), "val_cider": val})
@@ -157,6 +166,7 @@ def main():
     (out / "log.json").write_text(json.dumps(log, indent=1) + "\n")
     chosen = torch.load(out / "best.pt", weights_only=False)
     model.load_state_dict(chosen["model"])
+    model.keep = args.keep
     if not (out / "captions.json").exists():
         captions = make_captions(model, splits["test"], where, scene, objects, vocab)
         (out / "captions.json").write_text(json.dumps(captions, indent=0, sort_keys=True) + "\n")
