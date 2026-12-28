@@ -51,6 +51,9 @@ BEAM_WIDTH = 3
 BOOTSTRAP_SAMPLES = 10_000
 BOOTSTRAP_SEED = 2014
 
+# ---- follow-up study, chosen after the first study's test scores were known ----
+FOLLOWUP_KEEP = (0.5, 0.7, 1.0)
+
 CACHE = Path("cache")
 
 

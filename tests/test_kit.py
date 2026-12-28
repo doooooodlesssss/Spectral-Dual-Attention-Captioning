@@ -186,7 +186,8 @@ def test_yolo_rows_become_objects():
     assert out[0] == pytest.approx([.51, .5, .2, .2, .9, 3]) and out[1, 5] == 7
 
 
-def test_stopping_and_continuing_changes_nothing(tmp_path, monkeypatch):
+@pytest.fixture
+def tiny_training(tmp_path, monkeypatch):
     from captioning import train
     rng = np.random.default_rng(0)
     texts = ["a cat on a mat", "a dog in a park", "two cats in a park"]
@@ -205,7 +206,11 @@ def test_stopping_and_continuing_changes_nothing(tmp_path, monkeypatch):
                             str(tmp_path), "--features", str(tmp_path), "--epochs", "3",
                             "--out", str(tmp_path / out), *more])
         train.main()
+    return run
 
+
+def test_stopping_and_continuing_changes_nothing(tiny_training, tmp_path):
+    run = tiny_training
     run("whole")
     for _ in range(2):
         with pytest.raises(SystemExit):
@@ -216,6 +221,20 @@ def test_stopping_and_continuing_changes_nothing(tmp_path, monkeypatch):
         assert (whole / name).read_text() == (parts / name).read_text()
     a, b = (torch.load(d / "last.pt", weights_only=False)["model"] for d in (whole, parts))
     assert all(torch.equal(a[k], b[k]) for k in a)
+
+
+def test_keep_setting_is_used_everywhere(tiny_training, tmp_path, monkeypatch):
+    seen = []
+    fusion = DCTFusion.forward
+    monkeypatch.setattr(DCTFusion, "forward",
+                        lambda self, a, b, keep: seen.append((self.training, keep)) or fusion(self, a, b, keep))
+    tiny_training("keep", "--keep", "0.7")
+    assert set(seen) == {(True, .7), (False, .7)}
+    assert json.loads((tmp_path / "keep/full_keep7_seed1/run.json").read_text())["keep_ratio"] == .7
+    seen.clear()
+    tiny_training("usual")
+    assert set(seen) == {(True, .25), (False, .25)}
+    assert "keep_ratio" not in json.loads((tmp_path / "usual/full_seed1/run.json").read_text())
 
 
 # ---- scores and report ----
@@ -255,6 +274,29 @@ def test_report_repeats_exactly_and_refuses_partial_runs(tmp_path):
     assert report.build(report.load_runs(tmp_path, 200), 200)[0] == first
     with pytest.raises(RuntimeError, match="not 5000"):
         report.load_runs(tmp_path, 5000)
+
+
+def test_followup_compares_the_right_runs(tmp_path):
+    from captioning import followup
+    base = np.random.default_rng(0).random(200)
+    gains = {"fft": 0, "full": -.1, "full_keep5": -.05, "full_keep7": 0, "full_keep10": 0}
+    for name, gain in gains.items():
+        for s in C.SEEDS:
+            d = tmp_path / f"{name}_seed{s}"
+            d.mkdir()
+            info = {"version": name[:4].rstrip("_"), "seed": s, "random_keep": False, "images": 200,
+                    "scores": {m: .1 for m in report.METRICS}}
+            if "keep" in name:
+                info["keep_ratio"] = int(name[9:]) / 10
+            (d / "scores.json").write_text(json.dumps(info))
+            (d / "cider_per_photo.json").write_text(json.dumps(dict(enumerate(base + gain))))
+    pairs = followup.build(followup.load_runs(tmp_path, 200), 200)[1]["comparisons"]
+    assert [round(p["change"], 3) for p in pairs] == [0, -.1, -.05, 0]
+    assert [p["verdict"] for p in pairs] == ["no clear difference", "worse", "worse", "no clear difference"]
+    (tmp_path / "full_keep5_seed0/scores.json").write_text(
+        (tmp_path / "full_keep7_seed0/scores.json").read_text())
+    with pytest.raises(RuntimeError, match="another keep ratio"):
+        followup.load_runs(tmp_path, 200)
 
 
 def test_demo_looks_match_the_caption():
