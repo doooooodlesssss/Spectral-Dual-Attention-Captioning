@@ -118,4 +118,6 @@ On GitHub, changing `.github/run-study` and pushing on any branch except `main` 
 
 ## Credit
 
+By [Diya Bangera](https://www.diyabangera.in/).
+
 This started from [abdelhadie-almalla/image_captioning](https://github.com/abdelhadie-almalla/image_captioning), an Xception + YOLOv4 captioner with attention. The current code is a rewrite in PyTorch. The notebooks and scripts from the first version are in `archive/`; they are kept for history and aren't used.
